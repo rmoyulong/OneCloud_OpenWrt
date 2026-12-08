@@ -73,7 +73,7 @@ env:
   
 jobs:
   owrt_core_OneCloud:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     
     steps:
     
@@ -127,22 +127,23 @@ jobs:
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo -E apt-get -qq update --fix-missing
-          sudo -E apt-get -qq full-upgrade
+          sudo -E apt -yqq purge firefox
+          sudo -E apt -yqq update
+          sudo -E apt -yqq full-upgrade
+          sudo -E apt -yqq autoremove --purge
+          sudo -E apt -yqq autoclean
+          sudo -E apt -yqq clean
+          sudo -E apt -yqq install dos2unix libfuse-dev libxml2-dev python3-setools python3-setuptools libffi-dev pkg-config lib32z1-dev libpcre2-dev
+          sudo bash -c 'bash <(curl -sL https://build-scripts.immortalwrt.org/init_build_environment.sh)'
           
-          if [[ "${{ inputs.OWRT_BRANCH }}" == *"openwrt-24.10"* ]]; then
-            sudo -E apt-get -qq install -y $(curl -fsSL https://raw.githubusercontent.com/rmoyulong/AX6-Actions_Lede/master/Ubuntu-2410.txt)
-           else
-            sudo -E apt-get -y install $(cat $GITHUB_WORKSPACE/Ubuntu-2204.txt)           
-          fi
-          
-          sudo -E apt-get -qq autoremove --purge
-          sudo -E apt-get -qq clean
+          sudo -E systemctl daemon-reload
+          sudo -E timedatectl set-timezone "Asia/Shanghai"
+          sudo -E systemctl daemon-reload
           sudo timedatectl set-timezone "$TZ"
           sudo mkdir -p /workdir
           sudo chown $USER:$GROUPS /workdir
           echo "status=success" >> ${GITHUB_OUTPUT}
-          df -Th         
+          df -Th          
 
       - name: 初始化变量
         run: |
@@ -341,6 +342,14 @@ jobs:
           #fi
           
           #cp -a openwrt/.config ./ARM_Out/config.txt
+
+      - name: 获得固件信息
+        run: |
+          cd openwrt/bin/targets/*/*
+          kword=$(cat *.manifest | grep ^kernel | cut -d- -f2 | tr -d ' ')
+          KERNEL=${kword%~*}
+          echo "KERNEL=$KERNEL" >> $GITHUB_ENV
+          cat sha256sums
           
       - name: 整理固件
         id: organize
@@ -415,6 +424,7 @@ jobs:
             ==========🧊 基本信息 🧊==========
             💻 固件源码： ${{env.OWRT_SOURCE}}
             💝 源码分支： ${{ inputs.OWRT_BRANCH }}
+            🚀 内核版本：${{ env.KERNEL }}
             🔑 默认密码： password
             🌐 默认地址： ${{env.OWRT_IP}}
           artifacts: ${{ env.FIRMWARE }}/*
